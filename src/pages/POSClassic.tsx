@@ -85,6 +85,7 @@ export default function POSClassic() {
     partyKind, setPartyKind,
     catalogLoading, catalogError, catalogPage, setCatalogPage, catalogTotal, catalogPageSize, setCatalogPageSize, reloadCatalog,
     searchRef,
+    browseRef,
     visible, offerDisc, pickPrice, pickProduct, add, addFromSearch, addPicked, clearCart,
     subtotal, discAmt, total, creditNeedCustomer, paidInvalid,
     printRows, printInvoice, holdPrintTick, salePrintTick, holdShare, setHoldShare, courierGate, setCourierGate, saveCourierGate, waEnabled, cartQty, applyParty, saveAccount,
@@ -115,6 +116,7 @@ export default function POSClassic() {
     () => applyPosHeaderFilters(visible, headerFilters, lang, pickPrice),
     [visible, headerFilters, lang, pickPrice],
   );
+  browseRef.current = catalogRows;
   useEffect(() => {
     setForceGoods(true);
   }, [setForceGoods]);
@@ -496,6 +498,7 @@ export default function POSClassic() {
                       return (
                         <tr
                           key={p.id}
+                          data-pos-row={p.id}
                           className={`${picked === p.id ? "is-pick" : ""} ${inCart ? "is-in" : ""}`}
                           onClick={() => pickProduct(p)}
                           onDoubleClick={() => add(p)}

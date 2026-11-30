@@ -1510,6 +1510,17 @@ html[dir="ltr"] .easy-row-top {
   background: var(--row-hover);
 }
 
+.pos-modern-table tbody tr.is-pick,
+.pos-modern-table tbody tr.is-pick td {
+  background: #f6e27a !important;
+  color: #1c1917;
+}
+
+.pos-modern-table tbody tr.is-pick {
+  outline: 2px solid #b45309;
+  outline-offset: -2px;
+}
+
 .pos-modern-table tbody tr.is-oos {
   opacity: 0.5;
   filter: grayscale(0.4);
@@ -3434,8 +3445,15 @@ html[data-ui="modern"] .login-gold {
   background: #eef7ee;
 }
 
+.pos-classic-table tbody tr.is-pick,
+.pos-classic-table tbody tr.is-pick td {
+  background: #f6e27a !important;
+  color: #1c1917;
+}
+
 .pos-classic-table tbody tr.is-pick {
-  background: #d6f0d6;
+  outline: 2px solid #b45309;
+  outline-offset: -2px;
 }
 
 .pos-classic-table tbody tr.is-in td:first-child {

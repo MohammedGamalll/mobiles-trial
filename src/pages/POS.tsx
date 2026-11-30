@@ -146,6 +146,7 @@ export default function POS() {
     setCatalogPageSize,
     reloadCatalog,
     searchRef,
+    browseRef,
     customerRef,
     qtyRef,
     priceRef,
@@ -207,6 +208,7 @@ export default function POS() {
     () => applyPosHeaderFilters(visible, headerFilters, lang, pickPrice),
     [visible, headerFilters, lang, pickPrice],
   );
+  browseRef.current = catalogRows;
   const { settings } = useApp();
   useEffect(() => {
     if (!holdPrintTick) return;
@@ -603,7 +605,8 @@ export default function POS() {
                           if (sell) add(p);
                           else playSound("err");
                         }}
-                        className={`cursor-pointer ${sell ? "" : "is-oos cursor-not-allowed"} ${picked === p.id ? "ring-2 ring-inset ring-[var(--ink)]" : ""}`}
+                        data-pos-row={p.id}
+                        className={`cursor-pointer ${sell ? "" : "is-oos cursor-not-allowed"} ${picked === p.id ? "is-pick" : ""}`}
                       >
                         <td className="font-mono text-xs text-slate-400">
                           {(catalogPage - 1) * catalogPageSize + i + 1}

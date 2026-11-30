@@ -225,6 +225,8 @@ export function usePOSLogic(variant: "modern" | "classic" = "modern") {
   const extraRef = useRef<HTMLInputElement>(null);
   const custBlurRef = useRef<number>(0);
   const catalogRef = useRef<Product[]>([]);
+  const browseRef = useRef<Product[]>([]);
+  const pickedRef = useRef<number | null>(null);
   const pickRef = useRef<(p: Product) => void>(() => {});
   useEffect(() => {
     get<{ data: any[] }>("/api/offers").then((r) => setOffers(r.data || [])).catch(() => {});
@@ -519,34 +521,31 @@ export function usePOSLogic(variant: "modern" | "classic" = "modern") {
 
   function addFromSearch() {
     const scan = q.trim();
-    if (!scan) {
-      setForceGoods(true);
-      return;
-    }
-    const exact = visible.find((p) =>
+    const list = browseRef.current.length ? browseRef.current : visible;
+    const matchesScan = (p: Product) =>
       p.sku === scan || p.barcode === scan || p.extra_code1 === scan || p.extra_code2 === scan
-      || (p.units || []).some((u) => u.barcode === scan),
-    );
-    if (!exact) {
-      const first = visible[0];
-      if (first) {
-        add(first, { qty: qtyField, price: priceField ? Number(priceField) : undefined });
+      || (p.units || []).some((u) => u.barcode === scan);
+    if (scan) {
+      const exact = list.find(matchesScan) || visible.find(matchesScan);
+      if (exact) {
+        add(exact, { unit: unitForScan(exact, scan), qty: qtyField, price: priceField ? Number(priceField) : undefined });
         return;
       }
-      playSound("err");
-      setErr(tr("productNotFound"));
+    }
+    const chosen = list.find((x) => x.id === picked) || (scan ? list[0] : null);
+    if (!chosen) {
+      if (!scan) setForceGoods(true);
+      else {
+        playSound("err");
+        setErr(tr("productNotFound"));
+      }
       return;
     }
-    add(exact, { unit: unitForScan(exact, scan), qty: qtyField, price: priceField ? Number(priceField) : undefined });
+    add(chosen, { qty: qtyField, price: priceField ? Number(priceField) : undefined });
   }
 
   function addPicked() {
-    const p = visible.find((x) => x.id === picked) || visible[0];
-    if (!p) {
-      setForceGoods(true);
-      return;
-    }
-    add(p, { qty: qtyField, price: priceField ? Number(priceField) : undefined });
+    addFromSearch();
   }
 
   function beginResumeHeld(id: number) {
@@ -1164,6 +1163,7 @@ export function usePOSLogic(variant: "modern" | "classic" = "modern") {
   const selRef = useRef(sel);
   selRef.current = sel;
   catalogRef.current = catalog;
+  pickedRef.current = picked;
   pickRef.current = pickProduct;
 
   useEffect(() => {
@@ -1236,15 +1236,20 @@ export function usePOSLogic(variant: "modern" | "classic" = "modern") {
         setSel((s) => Math.max(0, s - 1));
       } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
         if (tag === "INPUT" && (e.target as HTMLElement) !== searchRef.current) return;
+        const list = browseRef.current.length ? browseRef.current : catalogRef.current;
+        if (!list.length) return;
         e.preventDefault();
-        setPicked((cur) => {
-          const list = catalogRef.current;
-          if (!list.length) return cur;
-          const idx = Math.max(0, list.findIndex((p) => p.id === cur));
-          const next = e.key === "ArrowDown" ? Math.min(list.length - 1, idx + 1) : Math.max(0, idx - 1);
-          const row = list[next];
-          if (row) pickRef.current(row);
-          return row?.id ?? cur;
+        const idx = list.findIndex((p) => p.id === pickedRef.current);
+        const next = idx < 0
+          ? (e.key === "ArrowDown" ? 0 : list.length - 1)
+          : e.key === "ArrowDown"
+            ? (idx + 1) % list.length
+            : (idx - 1 + list.length) % list.length;
+        const row = list[next];
+        if (!row) return;
+        pickRef.current(row);
+        requestAnimationFrame(() => {
+          document.querySelector(`tr[data-pos-row="${row.id}"]`)?.scrollIntoView({ block: "nearest" });
         });
       } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "p") {
         e.preventDefault();
@@ -1287,7 +1292,7 @@ export function usePOSLogic(variant: "modern" | "classic" = "modern") {
     forceGoods, setForceGoods, showGoods, partyHits, applyParty, saveAccount, addPicked,
     catalogLoading, catalogError, catalogPage, setCatalogPage, catalogTotal, catalogPageSize, setCatalogPageSize,
     reloadCatalog: () => setStockTick((n) => n + 1),
-    searchRef, customerRef, qtyRef, priceRef, extraRef, custBlurRef,
+    searchRef, customerRef, qtyRef, priceRef, extraRef, custBlurRef, browseRef,
     visible, offerDisc, pickPrice, pickProduct, locLines, canSell, add, addFromSearch, clearCart,
     subtotal, discAmt, taxAmount, total, remaining, creditNeedCustomer, paidInvalid,
     printRows, printTotal, printExtra, printInvoice, holdPrintTick, salePrintTick, holdShare, setHoldShare, courierGate, setCourierGate, saveCourierGate, related, waEnabled, cartQty,
