@@ -1,6 +1,6 @@
 import type { AppDb } from "./db";
 import { like } from "./helpers";
-import { enKeyboardToAr } from "./keyboard-ar";
+import { arKeyboardToEn, enKeyboardToAr } from "./keyboard-ar";
 import { applyEq, applyRange, listParams, PRODUCT_SORT, sortSql, stockScopeIds } from "./filters";
 
 function scopedStockJoin(stockIds: number[] | null) {
@@ -101,6 +101,7 @@ export async function listFilteredProducts(db: AppDb, url: URL, limit = 8000) {
   }
   if (q) {
     const ar = enKeyboardToAr(q);
+    const en = arKeyboardToEn(q);
     where.push(`(
       p.name_ar LIKE ? OR p.name_en LIKE ? OR p.sku LIKE ? OR p.barcode = ? OR p.barcode LIKE ? OR p.part_number LIKE ?
       OR b.name_ar LIKE ? OR b.name_en LIKE ? OR pt.name_ar LIKE ? OR pt.name_en LIKE ?
@@ -112,12 +113,19 @@ export async function listFilteredProducts(db: AppDb, url: URL, limit = 8000) {
       ${ar ? `OR p.name_ar LIKE ? OR pt.name_ar LIKE ? OR b.name_ar LIKE ? OR c.name_ar LIKE ?
       OR EXISTS (SELECT 1 FROM product_models pm JOIN device_models dm ON dm.id = pm.model_id
                  WHERE pm.product_id = p.id AND dm.name LIKE ?)` : ""}
+      ${en ? `OR p.name_en LIKE ? OR p.sku LIKE ? OR p.barcode LIKE ? OR p.part_number LIKE ? OR b.name_en LIKE ? OR pt.name_en LIKE ? OR c.name_en LIKE ?
+      OR EXISTS (SELECT 1 FROM product_models pm JOIN device_models dm ON dm.id = pm.model_id
+                 WHERE pm.product_id = p.id AND (dm.name LIKE ? OR dm.code LIKE ?))` : ""}
     )`);
     const l = like(q);
     params.push(l, l, l, q, l, l, l, l, l, l, l, l, l, l, l, q, q, l, q, l, l, l);
     if (ar) {
       const al = like(ar);
       params.push(al, al, al, al, al);
+    }
+    if (en) {
+      const el = like(en);
+      params.push(el, el, el, el, el, el, el, el, el);
     }
   }
   const whereSql = `WHERE ${where.join(" AND ")}`;
