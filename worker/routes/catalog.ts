@@ -409,12 +409,65 @@ catalogRoutes.get("/products", requirePerm("products.view", "inventory.view", "s
       params.push(al, al, al, al, al);
     }
   }
+  const hf = (key: string) => String(p[`hf_${key}`] || "").trim();
+  const hfEq = (sql: string, value: string) => {
+    if (!value) return;
+    where.push(sql);
+    params.push(value, value);
+  };
+  hfEq("(p.name_ar = ? OR p.name_en = ?)", hf("name"));
+  const category = hf("category");
+  if (category) {
+    where.push("(TRIM(IFNULL(p.quality,'')) = ? OR c.name_ar = ? OR c.name_en = ?)");
+    params.push(category, category, category);
+  }
+  hfEq("(pt.name_ar = ? OR pt.name_en = ?)", hf("partType"));
+  hfEq("(b.name_ar = ? OR b.name_en = ?)", hf("brand"));
+  const sku = hf("sku");
+  if (sku) {
+    where.push("(p.sku = ? OR IFNULL(p.barcode,'') = ? OR TRIM(CONCAT(IFNULL(p.sku,''), IF(IFNULL(p.barcode,'')='', '', CONCAT(' / ', p.barcode)))) = ?)");
+    params.push(sku, sku, sku);
+  }
+  const supplier = hf("supplier");
+  if (supplier) {
+    where.push(`(s.name = ? OR EXISTS (
+      SELECT 1 FROM purchase_invoice_items pii
+      JOIN purchase_invoices pi ON pi.id = pii.purchase_id
+      LEFT JOIN suppliers s2 ON s2.id = pi.supplier_id
+      WHERE pii.product_id = p.id AND IFNULL(pi.deleted_at,'') = '' AND IFNULL(pi.status,'') NOT IN ('void','rejected') AND s2.name = ?
+    ) OR EXISTS (
+      SELECT 1 FROM supplier_product_prices spp
+      JOIN suppliers s3 ON s3.id = spp.supplier_id
+      WHERE spp.product_id = p.id AND s3.name = ?
+    ))`);
+    params.push(supplier, supplier, supplier);
+  }
+  hfEq("(IFNULL(NULLIF(TRIM(sl.warehouse),''), sl.name) = ? OR sl.name = ?)", hf("warehouse"));
+  const box = hf("box");
+  if (box) {
+    where.push("TRIM(IFNULL(sl.box,'')) = ?");
+    params.push(box);
+  }
+  const bin = hf("shelf") || hf("bin");
+  if (bin) {
+    where.push(`TRIM(BOTH '-' FROM CONCAT_WS('-', NULLIF(TRIM(IFNULL(sl.rack,'')), ''), NULLIF(TRIM(IFNULL(sl.shelf,'')), ''), NULLIF(TRIM(IFNULL(sl.drawer,'')), ''))) = ?`);
+    params.push(bin);
+  }
+  const priceEq = (col: string, value: string) => {
+    if (!value || !Number.isFinite(Number(value))) return;
+    where.push(`${col} = ?`);
+    params.push(Number(value));
+  };
+  priceEq("p.selling_price", hf("selling"));
+  priceEq("p.min_selling_price", hf("min"));
+  priceEq("p.wholesale_price", hf("wholesale"));
   const whereSql = `WHERE ${where.join(" AND ")}`;
   const joinSql = `FROM products p
     LEFT JOIN brands b ON b.id = p.brand_id
     LEFT JOIN part_types pt ON pt.id = p.part_type_id
     LEFT JOIN categories c ON c.id = p.category_id
     LEFT JOIN storage_locations sl ON sl.id = p.location_id
+    LEFT JOIN suppliers s ON s.id = p.supplier_id
     ${stockExpr.join}`;
   const queryBinds = [...stockExpr.binds, ...params];
   const qtySort =
@@ -569,6 +622,43 @@ catalogRoutes.get("/products/search", requirePerm("products.view", "sales.create
     await applyStockScope(c.env.DB, withBuy as Record<string, unknown>[], stockIds),
   );
   return c.json({ data });
+});
+
+catalogRoutes.get("/products/facets", requirePerm("products.view", "inventory.view", "sales.create"), async (c) => {
+  const base = `FROM products p
+    LEFT JOIN brands b ON b.id = p.brand_id
+    LEFT JOIN part_types pt ON pt.id = p.part_type_id
+    LEFT JOIN categories c ON c.id = p.category_id
+    LEFT JOIN storage_locations sl ON sl.id = p.location_id
+    LEFT JOIN suppliers s ON s.id = p.supplier_id
+    WHERE p.deleted_at IS NULL AND p.active = 1`;
+  const binSql = `TRIM(BOTH '-' FROM CONCAT_WS('-', NULLIF(TRIM(IFNULL(sl.rack,'')), ''), NULLIF(TRIM(IFNULL(sl.shelf,'')), ''), NULLIF(TRIM(IFNULL(sl.drawer,'')), '')))`;
+  const skuSql = `TRIM(CONCAT(IFNULL(p.sku,''), IF(IFNULL(p.barcode,'')='', '', CONCAT(' / ', p.barcode))))`;
+  const queries = [
+    `SELECT DISTINCT TRIM(p.name_ar) AS v ${base} AND TRIM(IFNULL(p.name_ar,'')) <> ''`,
+    `SELECT DISTINCT ${skuSql} AS v ${base} AND ${skuSql} <> ''`,
+    `SELECT DISTINCT TRIM(p.quality) AS v ${base} AND TRIM(IFNULL(p.quality,'')) <> ''`,
+    `SELECT DISTINCT pt.name_ar AS v ${base} AND TRIM(IFNULL(pt.name_ar,'')) <> ''`,
+    `SELECT DISTINCT b.name_ar AS v ${base} AND TRIM(IFNULL(b.name_ar,'')) <> ''`,
+    `SELECT DISTINCT s.name AS v ${base} AND TRIM(IFNULL(s.name,'')) <> ''`,
+    `SELECT DISTINCT COALESCE(NULLIF(TRIM(sl.warehouse),''), sl.name) AS v ${base} AND COALESCE(NULLIF(TRIM(sl.warehouse),''), sl.name) <> ''`,
+    `SELECT DISTINCT TRIM(sl.box) AS v ${base} AND TRIM(IFNULL(sl.box,'')) <> ''`,
+    `SELECT DISTINCT ${binSql} AS v ${base} AND ${binSql} <> ''`,
+    `SELECT DISTINCT p.selling_price AS v ${base} AND COALESCE(p.selling_price,0) <> 0`,
+    `SELECT DISTINCT p.min_selling_price AS v ${base} AND COALESCE(p.min_selling_price,0) <> 0`,
+    `SELECT DISTINCT p.wholesale_price AS v ${base} AND COALESCE(p.wholesale_price,0) <> 0`,
+  ];
+  const keys = ["name", "sku", "category", "partType", "brand", "supplier", "warehouse", "box", "shelf", "selling", "min", "wholesale"];
+  const rows = await c.env.DB.batch(queries.map((sql) => c.env.DB.prepare(sql)));
+  const data: Record<string, string[]> = {};
+  keys.forEach((key, i) => {
+    const vals = (rows[i].results || [])
+      .map((r) => String((r as { v?: unknown }).v ?? "").trim())
+      .filter(Boolean);
+    data[key] = [...new Set(vals)].sort((a, b) => a.localeCompare(b, "ar", { numeric: true }));
+  });
+  data.bin = data.shelf;
+  return c.json(data);
 });
 
 catalogRoutes.get("/products/:id", requirePerm("products.view", "sales.create"), async (c) => {

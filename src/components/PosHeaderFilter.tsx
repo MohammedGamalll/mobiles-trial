@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { useApp } from "../context";
+import { useApp, type Lookups } from "../context";
 import { dict } from "../i18n";
 import type { Product } from "../hooks/usePOSLogic";
 import { binText, lastSupplierName } from "../lib/place";
@@ -22,7 +22,7 @@ export function productFilterValue(
   if (col === "box") return p.box || "";
   if (col === "shelf") return binText(p);
   if (col === "selling") {
-    const n = pickPrice(p);
+    const n = Number(p.selling_price || 0);
     return n ? String(n) : "";
   }
   if (col === "min") return p.min_selling_price != null && Number(p.min_selling_price) ? String(p.min_selling_price) : "";
@@ -54,6 +54,51 @@ export function applyPosHeaderFilters(
   );
 }
 
+function lookupName(row: { name_ar?: string; name_en?: string; name?: string }, lang: string) {
+  return String((lang === "ar" ? row.name_ar || row.name : row.name_en || row.name_ar || row.name) || "").trim();
+}
+
+export function headerFilterChoices(
+  rows: Product[],
+  col: string,
+  lang: string,
+  pickPrice: (p: Product) => number,
+  lookups?: Lookups | null,
+  facets?: Record<string, string[]>,
+): string[] {
+  const set = new Set<string>(uniqueFilterValues(rows, col, lang, pickPrice));
+  for (const v of facets?.[col] || []) if (v) set.add(String(v));
+  if (col === "bin") for (const v of facets?.shelf || []) if (v) set.add(String(v));
+  const addNames = (list?: { name_ar?: string; name_en?: string; name?: string }[]) => {
+    for (const row of list || []) {
+      const name = lookupName(row, lang);
+      if (name) set.add(name);
+    }
+  };
+  if (col === "partType") addNames(lookups?.part_types);
+  if (col === "brand") addNames(lookups?.brands);
+  if (col === "category") {
+    for (const q of lookups?.qualities || []) if (q.name) set.add(String(q.name).trim());
+    addNames(lookups?.categories);
+  }
+  if (col === "supplier") for (const s of lookups?.suppliers || []) if (s.name) set.add(s.name);
+  if (col === "warehouse" || col === "box" || col === "shelf" || col === "bin") {
+    for (const loc of lookups?.locations || []) {
+      if (col === "warehouse") {
+        const name = String(loc.warehouse || (loc.kind === "warehouse" ? loc.name : "") || "").trim();
+        if (name) set.add(name);
+      } else if (col === "box") {
+        const name = String(loc.box || "").trim();
+        if (name) set.add(name);
+      } else {
+        const name = binText(loc);
+        if (name) set.add(name);
+      }
+    }
+  }
+  return [...set].sort((a, b) => a.localeCompare(b, lang === "ar" ? "ar" : "en", { numeric: true }));
+}
+
 export function uniqueFilterValues(rows: Product[], col: string, lang: string, pickPrice: (p: Product) => number): string[] {
   const set = new Set<string>();
   for (const p of rows) {
@@ -83,17 +128,21 @@ export function PosHeaderFilter({
   const thRef = useRef<HTMLTableCellElement>(null);
   const btnRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
-  const [box, setBox] = useState({ top: 0, left: 0, width: 160 });
+  const [box, setBox] = useState({ top: 0, left: 0, width: 220, maxHeight: 360 });
 
   function place() {
     const el = btnRef.current;
     if (!el) return;
     const r = el.getBoundingClientRect();
-    const width = Math.max(160, r.width);
+    const width = Math.max(220, Math.min(320, r.width));
     let left = r.left;
     if (left + width > window.innerWidth - 8) left = Math.max(8, window.innerWidth - width - 8);
     if (left < 8) left = 8;
-    setBox({ top: r.bottom + 4, left, width });
+    const spaceBelow = window.innerHeight - r.bottom - 8;
+    const spaceAbove = r.top - 8;
+    const maxHeight = Math.max(180, Math.min(window.innerHeight * 0.7, Math.max(spaceBelow, spaceAbove)));
+    const top = spaceBelow < 180 && spaceAbove > spaceBelow ? Math.max(8, r.top - 4 - maxHeight) : r.bottom + 4;
+    setBox({ top, left, width, maxHeight });
   }
 
   useEffect(() => {
@@ -141,12 +190,12 @@ export function PosHeaderFilter({
         ? createPortal(
             <div
               ref={menuRef}
-              className="fixed z-[90] max-h-56 overflow-auto rounded-lg border border-slate-200 bg-white p-1 text-slate-900 shadow-xl dark:border-[var(--border)] dark:bg-[var(--surface)] dark:text-[var(--text)]"
-              style={{ top: box.top, left: box.left, minWidth: box.width }}
+              className="fixed z-[200] overflow-auto rounded-lg border border-slate-200 bg-white p-1 text-slate-900 shadow-xl dark:border-[var(--border)] dark:bg-[var(--surface)] dark:text-[var(--text)]"
+              style={{ top: box.top, left: box.left, minWidth: box.width, maxHeight: box.maxHeight }}
             >
               <button
                 type="button"
-                className={`block w-full rounded-md px-2 py-1.5 text-start text-xs ${!value ? "bg-slate-100 font-bold dark:bg-white/10" : "hover:bg-slate-50 dark:hover:bg-white/5"}`}
+                className={`block w-full whitespace-nowrap rounded-md px-2 py-1.5 text-start text-xs ${!value ? "bg-slate-100 font-bold dark:bg-white/10" : "hover:bg-slate-50 dark:hover:bg-white/5"}`}
                 onClick={() => { onChange(""); setOpen(false); }}
               >
                 {tr("all")}
@@ -155,7 +204,7 @@ export function PosHeaderFilter({
                 <button
                   key={v}
                   type="button"
-                  className={`block w-full rounded-md px-2 py-1.5 text-start text-xs ${value === v ? "bg-slate-100 font-bold dark:bg-white/10" : "hover:bg-slate-50 dark:hover:bg-white/5"}`}
+                  className={`block w-full whitespace-nowrap rounded-md px-2 py-1.5 text-start text-xs ${value === v ? "bg-slate-100 font-bold dark:bg-white/10" : "hover:bg-slate-50 dark:hover:bg-white/5"}`}
                   onClick={() => { onChange(v); setOpen(false); }}
                 >
                   {v}

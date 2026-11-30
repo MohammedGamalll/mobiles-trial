@@ -33,7 +33,7 @@ import { PageSizeControl } from "../components/PageSizeControl";
 import { EndShiftButton } from "../components/PosShiftGuard";
 import { CourierGateModal, type CourierGate } from "../components/CourierGateModal";
 import { CreditDownPayment } from "../components/CreditDownPayment";
-import { PosHeaderFilter, applyPosHeaderFilters, uniqueFilterValues } from "../components/PosHeaderFilter";
+import { PosHeaderFilter, applyPosHeaderFilters, headerFilterChoices } from "../components/PosHeaderFilter";
 import { binText, lastSupplierName } from "../lib/place";
 
 function ClassicDropUp({
@@ -66,7 +66,7 @@ export default function POSClassic() {
   const pos = usePOSLogic("classic");
   const { settings } = useApp();
   const {
-    tr, lang, lookups, can, nav, quoteMode, exchangeMode, showCost,
+    tr, lang, lookups, columnFilters, setColumnFilter, facets, can, nav, quoteMode, exchangeMode, showCost,
     q, setQ, typeFilter, setTypeFilter,
     cart, setCart, sel, setSel, type, setType, method, setMethod,
     customerQ, setCustomerQ, customers, custListOpen, setCustListOpen,
@@ -101,7 +101,9 @@ export default function POSClassic() {
   const [prodBusy, setProdBusy] = useState(false);
   const [prodErr, setProdErr] = useState("");
   const [acctOpen, setAcctOpen] = useState(false);
-  const [headerFilters, setHeaderFilters] = useState<Record<string, string>>({});
+  const headerFilters = columnFilters;
+  const setHeaderFilter = setColumnFilter;
+  const filterValues = (col: string) => headerFilterChoices(visible, col, lang, pickPrice, lookups, facets);
   const [cashOpen, setCashOpen] = useState(false);
   const [courierOpen, setCourierOpen] = useState(false);
   const [courierFormOpen, setCourierFormOpen] = useState(false);
@@ -111,7 +113,6 @@ export default function POSClassic() {
   const courierName = couriers.find((a) => a.id === agentId)?.name || tr("agent");
   const customerName = customer?.name || walkIn || customerQ || tr("walkIn");
   const cartQtyTotal = cart.reduce((s, l) => s + (Number(l.qty) || 0), 0);
-  const setHeaderFilter = (col: string, v: string) => setHeaderFilters((prev) => ({ ...prev, [col]: v }));
   const catalogRows = useMemo(
     () => applyPosHeaderFilters(visible, headerFilters, lang, pickPrice),
     [visible, headerFilters, lang, pickPrice],
@@ -474,20 +475,20 @@ export default function POSClassic() {
                   <thead>
                     <tr>
                       <th>#</th>
-                      <PosHeaderFilter column="sku" label={tr("posColSku")} values={uniqueFilterValues(visible, "sku", lang, pickPrice)} value={headerFilters.sku || ""} onChange={(v) => setHeaderFilter("sku", v)} />
-                      <PosHeaderFilter column="name" label={tr("posColName")} values={uniqueFilterValues(visible, "name", lang, pickPrice)} value={headerFilters.name || ""} onChange={(v) => setHeaderFilter("name", v)} />
+                      <PosHeaderFilter column="sku" label={tr("posColSku")} values={filterValues("sku")} value={headerFilters.sku || ""} onChange={(v) => setHeaderFilter("sku", v)} />
+                      <PosHeaderFilter column="name" label={tr("posColName")} values={filterValues("name")} value={headerFilters.name || ""} onChange={(v) => setHeaderFilter("name", v)} />
                       <th className="is-qty">{tr("posColTotalQty")}</th>
-                      <PosHeaderFilter className="is-price" column="selling" label={tr("sellingPrice")} values={uniqueFilterValues(visible, "selling", lang, pickPrice)} value={headerFilters.selling || ""} onChange={(v) => setHeaderFilter("selling", v)} />
+                      <PosHeaderFilter className="is-price" column="selling" label={tr("sellingPrice")} values={filterValues("selling")} value={headerFilters.selling || ""} onChange={(v) => setHeaderFilter("selling", v)} />
                       <th>{tr("posColUnit")}</th>
                       <th>{tr("posColStoreQty")}</th>
                       <th>{tr("posColShopQty")}</th>
-                      <PosHeaderFilter column="category" label={tr("posColCategory")} values={uniqueFilterValues(visible, "category", lang, pickPrice)} value={headerFilters.category || ""} onChange={(v) => setHeaderFilter("category", v)} />
-                      <PosHeaderFilter column="partType" label={tr("posColKind")} values={uniqueFilterValues(visible, "partType", lang, pickPrice)} value={headerFilters.partType || ""} onChange={(v) => setHeaderFilter("partType", v)} />
-                      <PosHeaderFilter column="brand" label={tr("posColBrand")} values={uniqueFilterValues(visible, "brand", lang, pickPrice)} value={headerFilters.brand || ""} onChange={(v) => setHeaderFilter("brand", v)} />
+                      <PosHeaderFilter column="category" label={tr("posColCategory")} values={filterValues("category")} value={headerFilters.category || ""} onChange={(v) => setHeaderFilter("category", v)} />
+                      <PosHeaderFilter column="partType" label={tr("posColKind")} values={filterValues("partType")} value={headerFilters.partType || ""} onChange={(v) => setHeaderFilter("partType", v)} />
+                      <PosHeaderFilter column="brand" label={tr("posColBrand")} values={filterValues("brand")} value={headerFilters.brand || ""} onChange={(v) => setHeaderFilter("brand", v)} />
                       <th>{tr("supplier")}</th>
-                      <PosHeaderFilter column="box" label={tr("posColPack")} values={uniqueFilterValues(visible, "box", lang, pickPrice)} value={headerFilters.box || ""} onChange={(v) => setHeaderFilter("box", v)} />
-                      <PosHeaderFilter column="bin" label={tr("posColBin")} values={uniqueFilterValues(visible, "bin", lang, pickPrice)} value={headerFilters.bin || ""} onChange={(v) => setHeaderFilter("bin", v)} />
-                      <PosHeaderFilter column="min" label={tr("posColMinPrice")} values={uniqueFilterValues(visible, "min", lang, pickPrice)} value={headerFilters.min || ""} onChange={(v) => setHeaderFilter("min", v)} />
+                      <PosHeaderFilter column="box" label={tr("posColPack")} values={filterValues("box")} value={headerFilters.box || ""} onChange={(v) => setHeaderFilter("box", v)} />
+                      <PosHeaderFilter column="bin" label={tr("posColBin")} values={filterValues("bin")} value={headerFilters.bin || ""} onChange={(v) => setHeaderFilter("bin", v)} />
+                      <PosHeaderFilter column="min" label={tr("posColMinPrice")} values={filterValues("min")} value={headerFilters.min || ""} onChange={(v) => setHeaderFilter("min", v)} />
                       {showCost ? <th>{tr("posColAvgBuy")}</th> : null}
                       {showCost ? <th>{tr("posColLastBuy")}</th> : null}
                     </tr>

@@ -197,6 +197,8 @@ export function usePOSLogic(variant: "modern" | "classic" = "modern") {
   const [supplier, setSupplier] = useState<any>(null);
   const [forceGoods, setForceGoods] = useState(false);
   const [catalogLoading, setCatalogLoading] = useState(true);
+  const [columnFilters, setColumnFilters] = useState<Record<string, string>>({});
+  const [facets, setFacets] = useState<Record<string, string[]>>({});
   const [catalogError, setCatalogError] = useState("");
   const [catalogPage, setCatalogPage] = useState(1);
   const [catalogTotal, setCatalogTotal] = useState(0);
@@ -207,6 +209,14 @@ export function usePOSLogic(variant: "modern" | "classic" = "modern") {
       return 50;
     }
   });
+  function setColumnFilter(col: string, value: string) {
+    setColumnFilters((prev) => {
+      const next = { ...prev };
+      if (value) next[col] = value;
+      else delete next[col];
+      return next;
+    });
+  }
   function setCatalogPageSize(n: number) {
     setCatalogPageSizeState(n);
     setCatalogPage(1);
@@ -230,6 +240,7 @@ export function usePOSLogic(variant: "modern" | "classic" = "modern") {
   const pickRef = useRef<(p: Product) => void>(() => {});
   useEffect(() => {
     get<{ data: any[] }>("/api/offers").then((r) => setOffers(r.data || [])).catch(() => {});
+    get<Record<string, string[]>>("/api/products/facets").then((r) => setFacets(r || {})).catch(() => {});
     searchRef.current?.focus();
   }, [listId]);
 
@@ -240,7 +251,7 @@ export function usePOSLogic(variant: "modern" | "classic" = "modern") {
 
   useEffect(() => {
     setCatalogPage(1);
-  }, [q, listId, kindFilter, typeFilter, brandFilter, catFilter, warehouseId]);
+  }, [q, listId, kindFilter, typeFilter, brandFilter, catFilter, warehouseId, columnFilters]);
 
   useEffect(() => {
     let live = true;
@@ -257,6 +268,9 @@ export function usePOSLogic(variant: "modern" | "classic" = "modern") {
       if (brandFilter) p.set("brand_id", String(brandFilter));
       if (catFilter) p.set("category_id", String(catFilter));
       if (warehouseId) p.set("location_id", String(warehouseId));
+      for (const [key, value] of Object.entries(columnFilters)) {
+        if (value) p.set(`hf_${key}`, value);
+      }
       setCatalogLoading(true);
       setCatalogError("");
       get<{ data: Product[]; total?: number }>(`/api/products?${p}`).then((r) => {
@@ -272,7 +286,7 @@ export function usePOSLogic(variant: "modern" | "classic" = "modern") {
       });
     }, 250);
     return () => { live = false; clearTimeout(t); };
-  }, [q, listId, kindFilter, typeFilter, brandFilter, catFilter, stockTick, warehouseId, catalogPage, catalogPageSize, tr]);
+  }, [q, listId, kindFilter, typeFilter, brandFilter, catFilter, stockTick, warehouseId, catalogPage, catalogPageSize, columnFilters, tr]);
 
   useEffect(() => {
     const heldId = Number(params.get("held") || 0);
@@ -1291,6 +1305,7 @@ export function usePOSLogic(variant: "modern" | "classic" = "modern") {
     partyKind, setPartyKind, accountCode, setAccountCode, supplier, setSupplier,
     forceGoods, setForceGoods, showGoods, partyHits, applyParty, saveAccount, addPicked,
     catalogLoading, catalogError, catalogPage, setCatalogPage, catalogTotal, catalogPageSize, setCatalogPageSize,
+    columnFilters, setColumnFilter, facets,
     reloadCatalog: () => setStockTick((n) => n + 1),
     searchRef, customerRef, qtyRef, priceRef, extraRef, custBlurRef, browseRef,
     visible, offerDisc, pickPrice, pickProduct, locLines, canSell, add, addFromSearch, clearCart,
