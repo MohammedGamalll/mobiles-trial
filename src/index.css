@@ -1067,12 +1067,13 @@ html[data-ui="modern"] button.pos-held:hover {
     page: slip;
     border: 0 !important;
     box-shadow: none !important;
+    box-sizing: border-box !important;
     padding: 0 !important;
     width: 80mm !important;
     max-width: 80mm !important;
-    overflow: visible !important;
-    font-size: 11px;
-    line-height: 1.3;
+    overflow: hidden !important;
+    font-size: 12px;
+    line-height: 1.35;
   }
 
   html.print-thermal .print-sheet table th.is-price,
@@ -4586,75 +4587,91 @@ html.print-thermal .slip * {
 html.print-thermal .slip {
   display: block !important;
   box-sizing: border-box;
-  width: 76mm;
-  max-width: 76mm;
-  margin: 0 auto;
-  padding: 1.5mm 1.5mm 2mm;
+  width: 100% !important;
+  max-width: 100% !important;
+  margin: 0;
+  padding: 2mm 2.5mm 3mm 6mm;
   color: #000;
   background: #fff;
   direction: rtl;
   font-family: Tahoma, Arial, sans-serif;
-  font-size: 7px;
-  line-height: 1.25;
+  font-size: 14px;
+  line-height: 1.4;
+  overflow: hidden;
 }
 
 .slip-shop {
   text-align: center;
-  font-size: 10px;
-  margin-bottom: 0;
+  font-size: 18px;
+  margin-bottom: 1px;
 }
 
 .slip-doc {
   text-align: center;
-  font-size: 8px;
-  margin-bottom: 3px;
+  font-size: 15px;
+  margin-bottom: 4px;
 }
 
 .slip-grid {
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 2px;
   width: 100%;
-  margin-bottom: 3px;
-  font-size: 7px;
+  max-width: 100%;
+  margin-bottom: 4px;
+  font-size: 14px;
 }
 
 .slip-grid div {
   display: flex;
   justify-content: space-between;
-  align-items: baseline;
-  gap: 6px;
-  white-space: nowrap;
+  align-items: flex-start;
+  gap: 2mm;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  white-space: normal;
 }
 
-.slip-grid span,
+.slip-grid span {
+  flex: 0 1 auto;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .slip-grid b {
-  white-space: nowrap;
-  overflow: visible;
-  text-overflow: clip;
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 58%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
 }
 
 .slip-grid b.slip-ltr {
   direction: ltr;
   unicode-bidi: isolate;
+  text-align: left;
 }
 
 .slip-table {
   width: 100%;
   border-collapse: collapse;
   table-layout: fixed;
-  margin-bottom: 3px;
-  font-size: 7px;
+  margin-bottom: 4px;
+  font-size: 13px;
 }
 
 .slip-table th,
 .slip-table td {
   border: 1px solid #111;
-  padding: 1px 1px;
+  padding: 2px 2px;
   vertical-align: middle;
   text-align: center;
-  overflow: visible;
-  white-space: nowrap;
+  overflow: hidden;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 html.print-thermal .print-sheet table.slip-table th,
@@ -4694,10 +4711,10 @@ html.print-thermal .print-sheet table.slip-table td:nth-child(3) {
 
 .slip-meta-row td {
   text-align: right !important;
-  font-size: 6.5px;
-  line-height: 1.25;
+  font-size: 12px;
+  line-height: 1.35;
   white-space: normal !important;
-  overflow: visible;
+  overflow: hidden;
   overflow-wrap: anywhere;
   border-top: 0;
 }
@@ -4705,46 +4722,61 @@ html.print-thermal .print-sheet table.slip-table td:nth-child(3) {
 .slip-num {
   direction: ltr;
   unicode-bidi: isolate;
-  white-space: nowrap;
-  font-size: 7px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: 13px;
 }
 
 .slip-sum {
   display: flex;
   flex-direction: column;
-  gap: 1px;
-  font-size: 7px;
-  margin-bottom: 4px;
+  gap: 2px;
+  width: 100%;
+  max-width: 100%;
+  font-size: 14px;
+  margin-bottom: 6px;
 }
 
 .slip-sum div {
   display: flex;
   direction: rtl;
   justify-content: space-between;
-  gap: 8px;
+  align-items: flex-start;
+  gap: 2mm;
+  width: 100%;
+  min-width: 0;
 }
 
 .slip-sum span {
-  white-space: nowrap;
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
   text-align: right;
 }
 
 .slip-sum b {
-  white-space: nowrap;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 46%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
   direction: ltr;
   unicode-bidi: isolate;
 }
 
 .slip-thanks {
   text-align: center;
-  font-size: 9px;
-  margin: 3px 0 2px;
+  font-size: 17px;
+  margin: 4px 0 3px;
 }
 
 .slip-foot {
   text-align: center;
-  font-size: 7px;
+  font-size: 14px;
   white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .print-brand-footer {
