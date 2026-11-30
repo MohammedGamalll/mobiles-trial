@@ -13,6 +13,7 @@ import { ActionBtns, useConfirm } from "../components/Confirm";
 import { formatDuration, getGps, haversineMeters, parseCairo } from "../lib/geo";
 import { ListPager } from "../components/TablePager";
 import { applyListPaging, inferredTotal, listPageSize } from "../hooks/usePagedRows";
+import { textMatches } from "../lib/keyboard-ar";
 import { StaffForm } from "../components/StaffForm";
 
 export function EmployeesPage() {
@@ -968,8 +969,8 @@ export function ShiftsPage() {
   }
   async function load() {
     const all = (await get<{ data: any[] }>("/api/hr/shifts")).data || [];
-    const q = (f.values.q || "").toLowerCase();
-    setRows(q ? all.filter((s) => `${s.name} ${s.name_en || ""}`.toLowerCase().includes(q)) : all);
+    const q = f.values.q || "";
+    setRows(q ? all.filter((s) => textMatches(`${s.name} ${s.name_en || ""}`, q)) : all);
   }
   const list = useLiveList(load, [f.qs]);
   return (

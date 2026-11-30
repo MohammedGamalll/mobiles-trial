@@ -142,6 +142,56 @@ salesRoutes.get("/invoices", requirePerm("sales.view"), async (c) => {
   });
 });
 
+type SlipInvoice = {
+  id?: number;
+  customer_id?: number | null;
+  created_by?: number | null;
+  created_at?: string | null;
+  status?: string | null;
+  type?: string | null;
+  remaining?: number | null;
+  finance_committed_at?: string | null;
+};
+
+const slipSkip = new Set(["cancelled", "draft", "held", "quote", "order", "void"]);
+
+function slipCounts(row: SlipInvoice) {
+  if (!row || slipSkip.has(String(row.status || ""))) return false;
+  if (row.type === "delivery" && !row.finance_committed_at) return false;
+  return true;
+}
+
+async function slipBalances(db: AppDb, inv: SlipInvoice) {
+  const cashier = inv.created_by
+    ? await db.prepare("SELECT full_name FROM users WHERE id = ?").bind(inv.created_by).first<{ full_name: string }>()
+    : null;
+  if (!inv.customer_id) return { cashier_name: cashier?.full_name || null, balance_before: null, balance_after: null };
+  const cust = await db.prepare("SELECT current_balance FROM customers WHERE id = ?").bind(inv.customer_id).first<{ current_balance: number }>();
+  const now = Number(cust?.current_balance || 0);
+  const stamp = inv.created_at || "";
+  const later = await db
+    .prepare(
+      `SELECT COALESCE(SUM(remaining), 0) AS n FROM sales_invoices
+       WHERE customer_id = ? AND deleted_at IS NULL AND id <> ?
+         AND status NOT IN ('cancelled','draft','held','quote','order','void')
+         AND (type <> 'delivery' OR finance_committed_at IS NOT NULL)
+         AND (created_at > ? OR (created_at = ? AND id > ?))`,
+    )
+    .bind(inv.customer_id, inv.id || 0, stamp, stamp, inv.id || 0)
+    .first<{ n: number }>();
+  const wallet = await db
+    .prepare(
+      `SELECT COALESCE(SUM(amount), 0) AS n FROM payments
+       WHERE customer_id = ? AND invoice_id IS NULL AND voided_at IS NULL AND created_at > ?`,
+    )
+    .bind(inv.customer_id, stamp)
+    .first<{ n: number }>();
+  const thisPart = slipCounts(inv) ? Number(inv.remaining || 0) : 0;
+  const before = round2(now - thisPart - Number(later?.n || 0) + Number(wallet?.n || 0));
+  const preview = slipCounts(inv) ? thisPart : Number(inv.remaining || 0);
+  return { cashier_name: cashier?.full_name || null, balance_before: before, balance_after: round2(before + preview) };
+}
+
 async function loadInvoice(db: AppDb, id: number) {
   const inv = await db.prepare("SELECT * FROM sales_invoices WHERE id = ? AND deleted_at IS NULL").bind(id).first();
   if (!inv) return null;
@@ -178,8 +228,12 @@ async function loadInvoice(db: AppDb, id: number) {
   const salesAgent = (inv as { sales_agent_id?: number | null }).sales_agent_id
     ? await db.prepare("SELECT name, code FROM delivery_agents WHERE id = ?").bind((inv as { sales_agent_id: number }).sales_agent_id).first<{ name: string; code: string }>()
     : null;
+  const slip = await slipBalances(db, inv as SlipInvoice);
   return {
     ...inv,
+    cashier_name: slip.cashier_name,
+    balance_before: slip.balance_before,
+    balance_after: slip.balance_after,
     items: items.results,
     item_batches: batches.results,
     serials: serials.results,

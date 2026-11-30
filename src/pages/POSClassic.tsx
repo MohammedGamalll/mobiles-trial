@@ -24,7 +24,6 @@ import { Btn, Field, Modal, inputCls, printPage } from "../components/ui";
 import { InvoicePrint } from "../components/InvoicePrint";
 import { Barcode } from "../components/Barcode";
 import { playSound } from "../lib/sounds";
-import { ProductSuggestList } from "../components/ProductSuggest";
 import { ProductDialogClassic } from "../components/classic/ProductDialogClassic";
 import { AccountDialogClassic } from "../components/classic/AccountDialogClassic";
 import { emptyProduct, type ProductForm } from "../hooks/useProductCatalog";
@@ -85,7 +84,7 @@ export default function POSClassic() {
     newCust, setNewCust, qtyField, setQtyField, priceField, setPriceField,
     partyKind, setPartyKind,
     catalogLoading, catalogError, catalogPage, setCatalogPage, catalogTotal, catalogPageSize, setCatalogPageSize, reloadCatalog,
-    searchRef, suggest,
+    searchRef,
     visible, offerDisc, pickPrice, pickProduct, add, addFromSearch, addPicked, clearCart,
     subtotal, discAmt, total, creditNeedCustomer, paidInvalid,
     printRows, printInvoice, holdPrintTick, salePrintTick, holdShare, setHoldShare, courierGate, setCourierGate, saveCourierGate, waEnabled, cartQty, applyParty, saveAccount,
@@ -259,25 +258,13 @@ export default function POSClassic() {
                 ref={searchRef}
                 value={q}
                 autoComplete="off"
-                onFocus={() => { suggest.cancelClose(); if (q.trim()) suggest.setOpen(true); }}
-                onBlur={() => suggest.scheduleClose()}
-                onChange={(e) => { setQ(e.target.value); suggest.setOpen(true); setForceGoods(true); }}
+                onChange={(e) => { setQ(e.target.value); setForceGoods(true); }}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter" && !suggest.open) {
+                  if (e.key === "Enter") {
                     e.preventDefault();
                     onAdd();
-                    return;
                   }
-                  suggest.onKeyDown(e, (p) => add(p as Product), () => addFromSearch());
                 }}
-              />
-              <ProductSuggestList
-                hits={suggest.hits}
-                open={suggest.open}
-                hi={suggest.hi}
-                onHover={suggest.setHi}
-                showPrice
-                onPick={(p) => add(p as Product)}
               />
             </label>
             <button type="button" className="pos-classic-inquire" onClick={() => setForceGoods(true)} title={tr("posInquire")}>?</button>

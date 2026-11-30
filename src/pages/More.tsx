@@ -15,6 +15,7 @@ import { EmptyFilterState, SmartFilter } from "../components/SmartFilter";
 import { useListQuery } from "../hooks/useListQuery";
 import { ActionBtns, useConfirm } from "../components/Confirm";
 import { matchScanned, playSound } from "../lib/sounds";
+import { textMatches } from "../lib/keyboard-ar";
 import { MapPin } from "lucide-react";
 import {
   PosHeaderFilter,
@@ -1210,8 +1211,8 @@ export function PriceListsPage() {
   const act = useActionError();
   async function load() {
     const all = (await get<{ data: any[] }>("/api/price-lists")).data || [];
-    const q = (f.values.q || "").toLowerCase();
-    setLists(q ? all.filter((l) => `${l.name} ${l.name_en || ""}`.toLowerCase().includes(q)) : all);
+    const q = f.values.q || "";
+    setLists(q ? all.filter((l) => textMatches(`${l.name} ${l.name_en || ""}`, q)) : all);
   }
   const list = useLiveList(load, [f.qs]);
   const pagedLists = usePagedRows(lists, f.page, listPageSize(f.values));
@@ -1256,8 +1257,8 @@ export function PriceListDetail() {
   async function load() { const r = await get<{ data: any }>(`/api/price-lists/${id}`); setD(r.data); }
   useEffect(() => { load().catch(() => {}); }, [id]);
   if (!d) return <div>{tr("loading")}</div>;
-  const q = (f.values.q || "").toLowerCase();
-  const items = (d.items || []).filter((i: any) => !q || `${i.sku} ${i.name_ar} ${i.name_en}`.toLowerCase().includes(q));
+  const q = f.values.q || "";
+  const items = (d.items || []).filter((i: any) => textMatches(`${i.sku} ${i.name_ar} ${i.name_en}`, q));
   const pagedItems = usePagedRows(items, f.page, listPageSize(f.values));
   return (
     <Page title={d.name} action={can("prices.manage") ? <Btn onClick={async () => {
@@ -1386,7 +1387,7 @@ export function QualitiesPage() {
 
   const [qualPage, setQualPage] = useState(1);
   const [qualSize, setQualSize] = useState(50);
-  const shown = rows.filter((r) => !q.trim() || r.name.toLowerCase().includes(q.trim().toLowerCase()));
+  const shown = rows.filter((r) => textMatches(r.name, q));
   const pagedQual = usePagedRows(shown, qualPage, qualSize);
 
   return (
@@ -1789,7 +1790,7 @@ export function UsersPage() {
   const perms = (roles?.permissions || []).filter((p: any) => {
     const code = String(p.code || "");
     if (code.startsWith("reps.") || code.startsWith("visits.") || code.startsWith("targets.")) return false;
-    return !pq || `${p.code} ${p.name_ar} ${p.module}`.includes(pq);
+    return textMatches(`${p.code} ${p.name_ar} ${p.module}`, pq);
   });
   const moduleOrder = ["sales", "delivery", "inventory", "finance", "reports", "hr", "settings", "users"];
   const moduleLabel = (mod: string) => {

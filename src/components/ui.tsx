@@ -5,6 +5,7 @@ import { get } from "../lib/api";
 import { fieldLabel } from "../i18n";
 import { downloadExport } from "../lib/export";
 import { loadViews, removeView, saveView } from "../lib/shortcuts";
+import { textMatches } from "../lib/keyboard-ar";
 
 export function Drawer({
   open,
@@ -200,11 +201,11 @@ export function SearchPick({
 
   useEffect(() => {
     if (!open) return;
-    const query = q.trim().toLowerCase();
+    const query = q.trim();
     const local = !query
       ? pool
       : pool.filter((r) =>
-          `${labelFn(r)} ${r.phone || ""} ${r.code || ""} ${r.area || ""} ${r.city || ""} ${r.sku || ""}`.toLowerCase().includes(query),
+          textMatches(`${labelFn(r)} ${r.phone || ""} ${r.code || ""} ${r.area || ""} ${r.city || ""} ${r.sku || ""}`, query),
         );
     setRows(local);
     if (!query) return;

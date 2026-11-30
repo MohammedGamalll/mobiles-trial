@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { like, paginate, todayIso, round2, audit, type AppBindings, type AppVars } from "../lib/helpers";
+import { paginate, todayIso, round2, audit, type AppBindings, type AppVars } from "../lib/helpers";
 import { requirePerm } from "../lib/auth";
 import { postCollectionJournal, tryLedger } from "../lib/ledger";
 import { applyDate, applyEq, applyRange, applySearch, listParams, sqlText } from "../lib/filters";
@@ -14,11 +14,7 @@ sahlRoutes.get("/serials", requirePerm("serials.manage", "inventory.view", "prod
   const { page, pageSize, offset } = paginate(url);
   const where = ["1=1"];
   const params: (string | number)[] = [];
-  if (q) {
-    where.push("(s.serial LIKE ? OR p.sku LIKE ? OR p.name_ar LIKE ?)");
-    const l = like(q);
-    params.push(l, l, l);
-  }
+  applySearch(where, params, q, ["s.serial", "p.sku", "p.name_ar"]);
   if (productId) {
     where.push("s.product_id = ?");
     params.push(Number(productId));

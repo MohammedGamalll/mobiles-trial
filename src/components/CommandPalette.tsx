@@ -4,6 +4,7 @@ import { Search, X } from "lucide-react";
 import { useApp } from "../context";
 import { get } from "../lib/api";
 import type { Msg } from "../i18n";
+import { textMatches } from "../lib/keyboard-ar";
 
 const pages: { to: string; key: Msg; perm: string }[] = [
   { to: "/", key: "dashboard", perm: "dashboard.view" },
@@ -95,8 +96,8 @@ export function CommandPalette({ open, onOpen, onClose }: { open: boolean; onOpe
   }, [q, open]);
 
   const pageHits = useMemo(() => {
-    const nq = q.trim().toLowerCase();
-    return pages.filter((p) => can(p.perm) && (!nq || tr(p.key).toLowerCase().includes(nq) || p.to.includes(nq)));
+    const nq = q.trim();
+    return pages.filter((p) => can(p.perm) && textMatches(`${tr(p.key)} ${p.to}`, nq));
   }, [q, can, tr]);
 
   const items = useMemo(() => {

@@ -4,8 +4,8 @@ import { useApp } from "../context";
 import { get, post } from "../lib/api";
 import { apiMessage } from "../lib/errors";
 import { playSound } from "../lib/sounds";
-import { useProductSuggest } from "../components/ProductSuggest";
 import { parsePageSize } from "../components/PageSizeControl";
+import { textMatches } from "../lib/keyboard-ar";
 
 export const OPEN_HELD_STATUSES = ["held", "quote", "order"] as const;
 
@@ -226,8 +226,6 @@ export function usePOSLogic(variant: "modern" | "classic" = "modern") {
   const custBlurRef = useRef<number>(0);
   const catalogRef = useRef<Product[]>([]);
   const pickRef = useRef<(p: Product) => void>(() => {});
-  const suggest = useProductSuggest(q, true, catalog);
-
   useEffect(() => {
     get<{ data: any[] }>("/api/offers").then((r) => setOffers(r.data || [])).catch(() => {});
     searchRef.current?.focus();
@@ -420,7 +418,7 @@ export function usePOSLogic(variant: "modern" | "classic" = "modern") {
       return () => clearTimeout(tmr);
     }
     const local = qv
-      ? custPool.filter((c) => [c.name, c.phone, c.whatsapp, c.area, c.city, String(c.id)].some((v) => String(v || "").toLowerCase().includes(qv.toLowerCase())))
+      ? custPool.filter((c) => [c.name, c.phone, c.whatsapp, c.area, c.city, String(c.id)].some((v) => textMatches(v, qv)))
       : custPool;
     setCustomers(local);
     if (!qv) return;
@@ -1263,7 +1261,7 @@ export function usePOSLogic(variant: "modern" | "classic" = "modern") {
       ? (lookups?.delivery_agents || []).filter((a) => {
         const qv = customerQ.trim().toLowerCase();
         if (!qv) return true;
-        return [a.name, a.code, a.phone, String(a.id)].some((v) => String(v || "").toLowerCase().includes(qv));
+        return [a.name, a.code, a.phone, String(a.id)].some((v) => textMatches(v, qv));
       })
       : customers;
 
@@ -1289,7 +1287,7 @@ export function usePOSLogic(variant: "modern" | "classic" = "modern") {
     forceGoods, setForceGoods, showGoods, partyHits, applyParty, saveAccount, addPicked,
     catalogLoading, catalogError, catalogPage, setCatalogPage, catalogTotal, catalogPageSize, setCatalogPageSize,
     reloadCatalog: () => setStockTick((n) => n + 1),
-    searchRef, customerRef, qtyRef, priceRef, extraRef, custBlurRef, suggest,
+    searchRef, customerRef, qtyRef, priceRef, extraRef, custBlurRef,
     visible, offerDisc, pickPrice, pickProduct, locLines, canSell, add, addFromSearch, clearCart,
     subtotal, discAmt, taxAmount, total, remaining, creditNeedCustomer, paidInvalid,
     printRows, printTotal, printExtra, printInvoice, holdPrintTick, salePrintTick, holdShare, setHoldShare, courierGate, setCourierGate, saveCourierGate, related, waEnabled, cartQty,

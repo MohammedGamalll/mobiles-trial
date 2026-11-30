@@ -13,6 +13,7 @@ import { useLiveList } from "../hooks/useLiveList";
 import { Barcode } from "../components/Barcode";
 import { ActionBtns, useConfirm } from "../components/Confirm";
 import { playSound } from "../lib/sounds";
+import { textMatches } from "../lib/keyboard-ar";
 import { isWarehouseLocation } from "../lib/warehouses";
 import { ListPager } from "../components/TablePager";
 import { applyListPaging, inferredTotal, listPageSize } from "../hooks/usePagedRows";
@@ -139,8 +140,8 @@ function filterForest(nodes: LocNode[], q: string, kind: string, warehouseId: nu
   return nodes.flatMap((n) => {
     if (n.role === "warehouse" && warehouseId && n.id && n.id !== warehouseId) return [];
     const kids = filterForest(n.children, q, kind, warehouseId);
-    const hay = [n.name, n.row?.code, n.row?.path, n.row?.warehouse, n.row?.box].filter(Boolean).join(" ").toLowerCase();
-    const selfHit = !q || hay.includes(q);
+    const hay = [n.name, n.row?.code, n.row?.path, n.row?.warehouse, n.row?.box].filter(Boolean).join(" ");
+    const selfHit = textMatches(hay, q);
     const kindHit = !kind || n.role === kind || n.row?.kind === kind || (kind === "aisle" && (n.role === "aisle" || n.row?.kind === "bay" || n.row?.kind === "zone")) || (kind === "shelf" && (n.role === "shelf" || n.row?.kind === "bin"));
     if (selfHit && kindHit) return [{ ...n, children: q ? (kids.length ? kids : n.children) : n.children }];
     if (kids.length) return [{ ...n, children: kids }];
@@ -576,10 +577,10 @@ export function TransfersPage() {
     const q = stockQ.trim().toLowerCase();
     if (!q) return batchHits;
     return batchHits.filter((b) =>
-      [b.name_ar, b.name_en, b.sku, b.quality, b.part_type_ar, b.part_type_en, b.brand_ar, b.brand_en, b.models_label, b.batch_code]
-        .join(" ")
-        .toLowerCase()
-        .includes(q),
+      textMatches(
+        [b.name_ar, b.name_en, b.sku, b.quality, b.part_type_ar, b.part_type_en, b.brand_ar, b.brand_en, b.models_label, b.batch_code].join(" "),
+        q,
+      ),
     );
   }, [batchHits, stockQ]);
   function qtyFor(batchId: number) {
@@ -864,8 +865,7 @@ export function StocktakeDetail() {
       if (location && String(i.item_location || "") !== location) return false;
       if (category && String(i.category_id || "") !== category) return false;
       if (!needle) return true;
-      const hay = [i.name_ar, i.name_en, i.sku, i.barcode].map((x) => String(x || "").toLowerCase()).join(" ");
-      return hay.includes(needle);
+      return textMatches([i.name_ar, i.name_en, i.sku, i.barcode].join(" "), needle);
     });
   }, [items, q, location, category]);
   if (!d) return <div>{tr("loading")}</div>;

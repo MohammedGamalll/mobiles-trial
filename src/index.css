@@ -1215,7 +1215,7 @@ html[data-ui="modern"] button.pos-held:hover {
     display: none !important;
   }
 
-  .products-sheet > h1,
+  .products-sheet>h1,
   .products-sheet .gx-kpi {
     display: none !important;
   }
@@ -2245,6 +2245,7 @@ html.dark .sahl-pos-cart tr.is-sel {
   .sahl-daily {
     overflow: visible;
   }
+
   .sahl-daily-body,
   .sahl-daily-grid-wrap,
   .sahl-daily-boards {
@@ -3913,7 +3914,7 @@ html[data-ui="modern"] .login-gold {
   min-width: 100%;
   border-collapse: collapse;
   font-size: 12px;
-  margin-bottom:  25px ;
+  margin-bottom: 25px;
 }
 
 .inv-classic-btn {
@@ -3926,9 +3927,11 @@ html[data-ui="modern"] .login-gold {
   border-radius: 5px;
   cursor: pointer;
   transition: all 0.3s ease;
+
   &:hover {
     background: #e0e0e0;
   }
+
   &:disabled {
     opacity: 0.5;
     cursor: not-allowed;
@@ -4549,6 +4552,183 @@ html[data-ui="modern"] .login-gold {
   color: #475569;
 }
 
+.slip {
+  display: none;
+}
+
+html.print-thermal .inv-print> :not(.slip) {
+  display: none !important;
+}
+
+html.print-thermal .slip,
+html.print-thermal .slip * {
+  font-weight: 400 !important;
+}
+
+html.print-thermal .slip {
+  display: block !important;
+  box-sizing: border-box;
+  width: 76mm;
+  max-width: 76mm;
+  margin: 0 auto;
+  padding: 1.5mm 1.5mm 2mm;
+  color: #000;
+  background: #fff;
+  direction: rtl;
+  font-family: Tahoma, Arial, sans-serif;
+  font-size: 7px;
+  line-height: 1.25;
+}
+
+.slip-shop {
+  text-align: center;
+  font-size: 10px;
+  margin-bottom: 0;
+}
+
+.slip-doc {
+  text-align: center;
+  font-size: 8px;
+  margin-bottom: 3px;
+}
+
+.slip-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  width: 100%;
+  margin-bottom: 3px;
+  font-size: 7px;
+}
+
+.slip-grid div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.slip-grid span,
+.slip-grid b {
+  white-space: nowrap;
+  overflow: visible;
+  text-overflow: clip;
+}
+
+.slip-grid b.slip-ltr {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+.slip-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  margin-bottom: 3px;
+  font-size: 7px;
+}
+
+.slip-table th,
+.slip-table td {
+  border: 1px solid #111;
+  padding: 1px 1px;
+  vertical-align: middle;
+  text-align: center;
+  overflow: visible;
+  white-space: nowrap;
+}
+
+html.print-thermal .print-sheet table.slip-table th,
+html.print-thermal .print-sheet table.slip-table td,
+html.print-thermal .print-sheet table.slip-table th:nth-child(3),
+html.print-thermal .print-sheet table.slip-table td:nth-child(3) {
+  display: table-cell !important;
+}
+
+.slip-table th {
+  background: #f4f4f4;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.slip-table th:first-child,
+.slip-table td:first-child {
+  text-align: right;
+  width: 40%;
+}
+
+.slip-table th:nth-child(2),
+.slip-table td:nth-child(2) {
+  width: 12%;
+}
+
+.slip-table th:nth-child(3),
+.slip-table td:nth-child(3),
+.slip-table th:nth-child(4),
+.slip-table td:nth-child(4) {
+  width: 24%;
+}
+
+.slip-name {
+  white-space: normal;
+}
+
+.slip-meta-row td {
+  text-align: right !important;
+  font-size: 6.5px;
+  line-height: 1.25;
+  white-space: normal !important;
+  overflow: visible;
+  overflow-wrap: anywhere;
+  border-top: 0;
+}
+
+.slip-num {
+  direction: ltr;
+  unicode-bidi: isolate;
+  white-space: nowrap;
+  font-size: 7px;
+}
+
+.slip-sum {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-size: 7px;
+  margin-bottom: 4px;
+}
+
+.slip-sum div {
+  display: flex;
+  direction: rtl;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.slip-sum span {
+  white-space: nowrap;
+  text-align: right;
+}
+
+.slip-sum b {
+  white-space: nowrap;
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+.slip-thanks {
+  text-align: center;
+  font-size: 9px;
+  margin: 3px 0 2px;
+}
+
+.slip-foot {
+  text-align: center;
+  font-size: 7px;
+  white-space: normal;
+}
+
 .print-brand-footer {
   margin-top: 14px;
   padding-top: 8px;
@@ -4614,7 +4794,7 @@ html[data-ui="modern"] .login-gold {
   }
 
   html.print-thermal .print-brand-footer {
-    display: block !important;
+    display: none !important;
   }
 
   html.print-thermal .inv-print-brand img {

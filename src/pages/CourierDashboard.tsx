@@ -7,6 +7,7 @@ import { collectDue, money, statusClass, statusLabel } from "../lib/format";
 import { Btn, ErrorNote, PageLoading, inputCls } from "../components/ui";
 import { waMeLink } from "../lib/whatsapp";
 import { useCourierGps } from "../hooks/useCourierGps";
+import { textMatches } from "../lib/keyboard-ar";
 
 type Order = {
   id: number;
@@ -76,10 +77,10 @@ export default function CourierDashboard() {
   }, []);
 
   const shown = useMemo(() => {
-    const needle = q.trim().toLowerCase();
+    const needle = q.trim();
     if (!needle) return rows;
     return rows.filter((o) =>
-      [o.number, o.customer_name, o.customer_phone, o.area, o.address].some((v) => String(v || "").toLowerCase().includes(needle)),
+      [o.number, o.customer_name, o.customer_phone, o.area, o.address].some((v) => textMatches(v, needle)),
     );
   }, [rows, q]);
 

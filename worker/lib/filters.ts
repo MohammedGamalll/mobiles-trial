@@ -1,4 +1,5 @@
 import { like, paginate, todayIso, type AppDb } from "./helpers";
+import { searchVariants } from "./keyboard-ar";
 
 export type ListQ = Record<string, string>;
 export type Bind = string | number;
@@ -145,16 +146,21 @@ export function sqlText(expr: string) {
 }
 
 export function applySearch(where: string[], params: Bind[], q: string | undefined, likeCols: string[], exactCols: string[] = []) {
-  const s = (q || "").trim();
-  if (!s) return;
-  const parts = likeCols.map((c) => `${c} LIKE ?`);
-  const l = like(s);
-  const binds: Bind[] = likeCols.map(() => l);
-  for (const c of exactCols) {
-    parts.push(`${c} = ?`);
-    binds.push(s);
+  const variants = searchVariants(q || "");
+  if (!variants.length) return;
+  const groups: string[] = [];
+  const binds: Bind[] = [];
+  for (const s of variants) {
+    const parts = likeCols.map((c) => `${c} LIKE ?`);
+    const l = like(s);
+    for (const _c of likeCols) binds.push(l);
+    for (const c of exactCols) {
+      parts.push(`${c} = ?`);
+      binds.push(s);
+    }
+    groups.push(`(${parts.join(" OR ")})`);
   }
-  where.push(`(${parts.join(" OR ")})`);
+  where.push(groups.length === 1 ? groups[0] : `(${groups.join(" OR ")})`);
   params.push(...binds);
 }
 
@@ -333,9 +339,13 @@ export async function applyProductScope(
     params.push(productId);
   }
   if (p.product_q) {
-    inner.push("(sii.sku LIKE ? OR sii.product_name LIKE ? OR p.barcode = ? OR p.sku LIKE ?)");
-    const l = like(p.product_q);
-    params.push(l, l, p.product_q, l);
+    const groups: string[] = [];
+    for (const v of searchVariants(p.product_q)) {
+      groups.push("(sii.sku LIKE ? OR sii.product_name LIKE ? OR p.barcode = ? OR p.sku LIKE ?)");
+      const l = like(v);
+      params.push(l, l, v, l);
+    }
+    inner.push(`(${groups.join(" OR ")})`);
   }
   if (brandId) {
     inner.push("p.brand_id = ?");

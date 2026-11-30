@@ -26,13 +26,13 @@ import { binText, lastSupplierName } from "../lib/place";
 import { InvoicePrint } from "../components/InvoicePrint";
 import { Barcode } from "../components/Barcode";
 import { playSound } from "../lib/sounds";
-import { ProductSuggestList } from "../components/ProductSuggest";
 import {
   PosHeaderFilter,
   applyPosHeaderFilters,
   uniqueFilterValues,
 } from "../components/PosHeaderFilter";
-import { isOpenHeld, usePOSLogic, type Product } from "../hooks/usePOSLogic";
+import { isOpenHeld, usePOSLogic } from "../hooks/usePOSLogic";
+import { textMatches } from "../lib/keyboard-ar";
 import { PageSizeControl } from "../components/PageSizeControl";
 import { useApp } from "../context";
 import { EndShiftButton } from "../components/PosShiftGuard";
@@ -151,7 +151,6 @@ export default function POS() {
     priceRef,
     extraRef,
     custBlurRef,
-    suggest,
     visible,
     offerDisc,
     pickPrice,
@@ -196,11 +195,7 @@ export default function POS() {
   const courierHits = couriers.filter((a) => {
     const qv = courierQ.trim().toLowerCase();
     if (!qv) return true;
-    return [a.name, a.code, a.phone].some((v) =>
-      String(v || "")
-        .toLowerCase()
-        .includes(qv),
-    );
+    return [a.name, a.code, a.phone].some((v) => textMatches(v, qv));
   });
   const courierName = couriers.find((a) => a.id === agentId)?.name || "";
   const [headerFilters, setHeaderFilters] = useState<Record<string, string>>(
@@ -313,30 +308,13 @@ export default function POS() {
                 placeholder={tr("searchProduct")}
                 value={q}
                 autoComplete="off"
-                onFocus={() => {
-                  suggest.cancelClose();
-                  if (q.trim()) suggest.setOpen(true);
-                }}
-                onBlur={() => suggest.scheduleClose()}
-                onChange={(e) => {
-                  setQ(e.target.value);
-                  suggest.setOpen(true);
-                }}
+                onChange={(e) => setQ(e.target.value)}
                 onKeyDown={(e) => {
-                  suggest.onKeyDown(
-                    e,
-                    (p) => add(p as Product),
-                    () => addFromSearch(),
-                  );
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    addFromSearch();
+                  }
                 }}
-              />
-              <ProductSuggestList
-                hits={suggest.hits}
-                open={suggest.open}
-                hi={suggest.hi}
-                onHover={suggest.setHi}
-                showPrice
-                onPick={(p) => add(p as Product)}
               />
             </div>
             <button

@@ -1,5 +1,12 @@
+import { Fragment } from "react";
 import { useApp } from "../context";
-import { collectDue, deliveryDisplayStatus, money, num, statusLabel } from "../lib/format";
+import {
+  collectDue,
+  deliveryDisplayStatus,
+  money,
+  num,
+  statusLabel,
+} from "../lib/format";
 
 export type InvoicePrintItem = {
   id?: number | string;
@@ -56,10 +63,19 @@ export type InvoicePrintModel = {
   returned_total?: number | null;
   items?: InvoicePrintItem[] | null;
   payments?: { id?: number; method?: string; amount?: number }[] | null;
+  created_at?: string | null;
+  due_date?: string | null;
+  cashier_name?: string | null;
+  balance_before?: number | null;
+  balance_after?: number | null;
 };
 
 export function PrintBrandFooter() {
-  return <div className="print-brand-footer">Powered by Pixel01 ----- 01034029665</div>;
+  return (
+    <div className="print-brand-footer">
+      Powered by Pixel01 ----- 01034029665
+    </div>
+  );
 }
 
 function itemName(item: InvoicePrintItem, lang: string) {
@@ -114,7 +130,7 @@ export function InvoicePrint({
   title?: string;
   screen?: boolean;
 }) {
-  const { tr, lang, settings } = useApp();
+  const { tr, lang, settings, user } = useApp();
   const items = inv.items || [];
   const isDelivery = inv.type === "delivery";
   const extra = Number(inv.extra_amount || 0);
@@ -126,7 +142,9 @@ export function InvoicePrint({
   const tax = Number(inv.tax_amount || 0);
   const total = Number(inv.total ?? subtotal - discount + tax + extra);
   const paid = Number(inv.paid || 0);
-  const remaining = isDelivery ? collectDue({ total, paid, remaining: inv.remaining }) : Number(inv.remaining ?? Math.max(0, total - paid));
+  const remaining = isDelivery
+    ? collectDue({ total, paid, remaining: inv.remaining })
+    : Number(inv.remaining ?? Math.max(0, total - paid));
   const returned = Number(inv.returned_total || 0);
   const customerName = inv.customer_name || tr("walkIn");
   const extraLabel = isDelivery ? tr("deliveryFee") : tr("extraAmount");
@@ -164,7 +182,9 @@ export function InvoicePrint({
               <b>{tr("invoiceDate")}:</b> {inv.date}
             </div>
           ) : null}
-          {inv.status || inv.delivery_status ? <div>{statusLabel(deliveryDisplayStatus(inv), lang)}</div> : null}
+          {inv.status || inv.delivery_status ? (
+            <div>{statusLabel(deliveryDisplayStatus(inv), lang)}</div>
+          ) : null}
           {inv.payment_method ? (
             <div className="thermal-hide">
               <b>{tr("payMethod")}:</b> {inv.payment_method}
@@ -259,7 +279,12 @@ export function InvoicePrint({
           {items.length ? (
             items.map((item, i) => {
               const bits = itemBits(item, lang);
-              const lineMeta = [bits.category, bits.type, bits.brand, bits.supplier]
+              const lineMeta = [
+                bits.category,
+                bits.type,
+                bits.brand,
+                bits.supplier,
+              ]
                 .filter(Boolean)
                 .join(" · ");
               return (
@@ -393,6 +418,205 @@ export function InvoicePrint({
         {settings.invoice_footer || tr("thanks")}
       </div>
       <PrintBrandFooter />
+      <ThermalSlip
+        inv={inv}
+        items={items}
+        cashier={inv.cashier_name || user?.full_name || ""}
+        settings={settings}
+      />
+    </div>
+  );
+}
+
+function slipDate(v?: string | null) {
+  const s = String(v || "").slice(0, 10);
+  const m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  return m ? `${m[1]}/${m[2]}/${m[3]}` : s;
+}
+
+function slipClock(v?: string | null) {
+  const m = String(v || "").match(/(\d{2}):(\d{2})/);
+  if (!m) return "";
+  let h = Number(m[1]);
+  const ap = h >= 12 ? "PM" : "AM";
+  h = h % 12 || 12;
+  return `${h}:${m[2]} ${ap}`;
+}
+
+function slipAmt(n: number) {
+  return Number(n || 0).toLocaleString("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+}
+
+function slipQty(n: number) {
+  return Number.isInteger(n) ? String(n) : slipAmt(n);
+}
+
+function slipKind(inv: InvoicePrintModel) {
+  const remaining = Number(inv.remaining || 0);
+  const paid = Number(inv.paid || 0);
+  if (inv.status === "quote") return "عرض سعر";
+  if (inv.status === "held" || inv.status === "order") return "معلقة";
+  if (remaining <= 0.005) return "نقدي";
+  if (paid > 0.005) return "جزئي";
+  return "آجل";
+}
+
+function ThermalSlip({
+  inv,
+  items,
+  cashier,
+  settings,
+}: {
+  inv: InvoicePrintModel;
+  items: InvoicePrintItem[];
+  cashier: string;
+  settings: Record<string, string>;
+}) {
+  const { lang } = useApp();
+  const store = settings.store_name_ar || settings.store_name || "المتميز";
+  const due = slipDate(inv.due_date || inv.date);
+  const showBalance = inv.balance_before != null && inv.balance_after != null;
+  const discount = Number(inv.discount || 0);
+  const extra = Number(inv.extra_amount || 0);
+  return (
+    <div className="slip">
+      <div className="slip-shop">{store}</div>
+      <div className="slip-doc">فاتورة بيع</div>
+      <div className="slip-grid">
+        <div>
+          <span>رقم الفاتورة</span>
+          <b className="slip-ltr">{inv.number || ""}</b>
+        </div>
+        <div>
+          <span>التاريخ</span>
+          <b className="slip-ltr">{slipDate(inv.date)}</b>
+        </div>
+        <div>
+          <span>نوع الفاتورة</span>
+          <b>{slipKind(inv)}</b>
+        </div>
+        <div>
+          <span>الوقت</span>
+          <b className="slip-ltr">{slipClock(inv.created_at)}</b>
+        </div>
+        <div>
+          <span>كاشير</span>
+          <b>{cashier}</b>
+        </div>
+        <div>
+          <span>تستحق</span>
+          <b className="slip-ltr">{due}</b>
+        </div>
+        <div>
+          <span>العميل</span>
+          <b>{inv.customer_name || ""}</b>
+        </div>
+        <div>
+          <span>الموبايل</span>
+          <b className="slip-ltr">{inv.customer_phone || ""}</b>
+        </div>
+        <div>
+          <span>الطيار</span>
+          <b>{inv.delivery_agent_name || ""}</b>
+        </div>
+        <div>
+          <span>رقم الطيار</span>
+          <b className="slip-ltr">{inv.delivery_agent_code || ""}</b>
+        </div>
+      </div>
+      <table className="slip-table">
+        <thead>
+          <tr>
+            <th>اسم الصنف</th>
+            <th>كمية</th>
+            <th>السعر</th>
+            <th>الإجمالي</th>
+          </tr>
+        </thead>
+        <tbody>
+          {items.map((item, i) => {
+            const bits = itemBits(item, lang);
+            const meta = [
+              bits.category ? `التصنيف: ${bits.category}` : "",
+              bits.type ? `النوع: ${bits.type}` : "",
+              bits.brand ? `الماركة: ${bits.brand}` : "",
+              bits.supplier ? `المورد: ${bits.supplier}` : "",
+            ]
+              .filter(Boolean)
+              .join("  ");
+            return (
+              <Fragment key={item.id ?? i}>
+                <tr>
+                  <td>
+                    <div className="slip-name">{itemName(item, lang)}</div>
+                  </td>
+                  <td className="slip-num">{slipQty(itemQty(item))}</td>
+                  <td className="slip-num">
+                    {slipAmt(Number(item.unit_price || 0))}
+                  </td>
+                  <td className="slip-num">{slipAmt(itemTotal(item))}</td>
+                </tr>
+                {meta ? (
+                  <tr className="slip-meta-row">
+                    <td colSpan={4}>{meta}</td>
+                  </tr>
+                ) : null}
+              </Fragment>
+            );
+          })}
+        </tbody>
+      </table>
+      <div className="slip-sum">
+        {discount > 0 ? (
+          <div>
+            <span>الخصم</span>
+            <b>{slipAmt(discount)}</b>
+          </div>
+        ) : null}
+        {extra > 0 ? (
+          <div>
+            <span>{inv.type === "delivery" ? "رسوم التوصيل" : "إضافي"}</span>
+            <b>{slipAmt(extra)}</b>
+          </div>
+        ) : null}
+        <div className="is-strong">
+          <span>المطلوب</span>
+          <b>{slipAmt(Number(inv.total || 0))}</b>
+        </div>
+        <div>
+          <span>يشمل ضريبة القيمة المضافة</span>
+          <b>{slipAmt(Number(inv.tax_amount || 0))}</b>
+        </div>
+        <div>
+          <span>المدفوع</span>
+          <b>{slipAmt(Number(inv.paid || 0))}</b>
+        </div>
+        <div>
+          <span>الآجل</span>
+          <b>{slipAmt(Number(inv.remaining || 0))}</b>
+        </div>
+        {showBalance ? (
+          <>
+            <div>
+              <span>الرصيد السابق</span>
+              <b>{slipAmt(Number(inv.balance_before))}</b>
+            </div>
+            <div className="is-strong">
+              <span>الرصيد الحالي</span>
+              <b>{slipAmt(Number(inv.balance_after))}</b>
+            </div>
+          </>
+        ) : null}
+      </div>
+      <div className="slip-thanks">شكرا لزيارتكم</div>
+      {settings.store_address ? (
+        <div className="slip-foot">{settings.store_address}</div>
+      ) : null}
+      <div className="slip-foot">رقم المحل : 01141530313</div>
+      <div className="slip-foot">رقم الكاش : 01101103293</div>
     </div>
   );
 }

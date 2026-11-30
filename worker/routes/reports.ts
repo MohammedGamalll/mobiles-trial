@@ -1,5 +1,6 @@
 import { Hono } from "hono";
-import { like, type AppBindings, type AppVars } from "../lib/helpers";
+import type { AppBindings, AppVars } from "../lib/helpers";
+import { searchVariants } from "../lib/keyboard-ar";
 import { requirePerm } from "../lib/auth";
 import { csvBody } from "../lib/csv";
 import { reconcile } from "../lib/reconcile";
@@ -381,7 +382,7 @@ reportRoutes.get("/export", requirePerm("reports.view", "sales.view", "products.
   const q = (p.q || "").trim();
   const status = p.status || "";
   const group = url.searchParams.get("group") || "date";
-  const like = q ? `%${q.replace(/[%_]/g, "")}%` : "%";
+  const nameVariants = searchVariants(q);
   const user = c.get("user");
   const allow = (...codes: string[]) => user.role_slug === "admin" || codes.some((code) => user.permissions.includes(code));
   const need: Record<string, string[]> = {
@@ -427,10 +428,13 @@ reportRoutes.get("/export", requirePerm("reports.view", "sales.view", "products.
     const { results } = await c.env.DB
       .prepare(
         `SELECT name, phone, city, area, customer_type, current_balance, credit_limit
-         FROM customers WHERE deleted_at IS NULL AND (name LIKE ? OR IFNULL(phone,'') LIKE ?)
+         FROM customers WHERE deleted_at IS NULL${nameVariants.length ? ` AND (${nameVariants.map(() => "(name LIKE ? OR IFNULL(phone,'') LIKE ?)").join(" OR ")})` : ""}
          ORDER BY name LIMIT 3000`,
       )
-      .bind(like, like)
+      .bind(...nameVariants.flatMap((v) => {
+        const l = `%${v.replace(/[%_]/g, "")}%`;
+        return [l, l];
+      }))
       .all<Record<string, unknown>>();
     headers = ["name", "phone", "city", "area", "type", "balance", "credit_limit"];
     rows = (results || []).map((r) => [r.name, r.phone, r.city, r.area, r.customer_type, r.current_balance, r.credit_limit]);

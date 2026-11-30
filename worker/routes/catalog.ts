@@ -4,6 +4,7 @@ import { requirePerm } from "../lib/auth";
 import { availableBatches, logMovement } from "../lib/stock";
 import { applyEq, applyRange, applySearch, listParams, PRODUCT_SORT, sortSql, sqlText, stockScopeIds } from "../lib/filters";
 import { placeLabel, resolveProductPlace } from "../lib/product-place";
+import { enKeyboardToAr } from "../lib/keyboard-ar";
 import { withLocationLabels } from "../lib/location-label";
 
 export const catalogRoutes = new Hono<{ Bindings: AppBindings; Variables: AppVars }>();
@@ -388,6 +389,7 @@ catalogRoutes.get("/products", requirePerm("products.view", "inventory.view", "s
       WHERE si.deleted_at IS NULL AND si.status NOT IN ('cancelled','draft','held','quote','order') AND si.date >= date('now','-90 days'))`);
   }
   if (q) {
+    const ar = enKeyboardToAr(q);
     where.push(`(
       p.name_ar LIKE ? OR p.name_en LIKE ? OR p.sku LIKE ? OR p.barcode = ? OR p.barcode LIKE ? OR p.part_number LIKE ?
       OR b.name_ar LIKE ? OR b.name_en LIKE ? OR pt.name_ar LIKE ? OR pt.name_en LIKE ?
@@ -396,9 +398,16 @@ catalogRoutes.get("/products", requirePerm("products.view", "inventory.view", "s
       OR EXISTS (SELECT 1 FROM product_units pu WHERE pu.product_id = p.id AND (pu.barcode = ? OR pu.barcode LIKE ?))
       OR EXISTS (SELECT 1 FROM product_models pm JOIN device_models dm ON dm.id = pm.model_id
                  WHERE pm.product_id = p.id AND (dm.name LIKE ? OR dm.code LIKE ?))
+      ${ar ? `OR p.name_ar LIKE ? OR pt.name_ar LIKE ? OR b.name_ar LIKE ? OR c.name_ar LIKE ?
+      OR EXISTS (SELECT 1 FROM product_models pm JOIN device_models dm ON dm.id = pm.model_id
+                 WHERE pm.product_id = p.id AND dm.name LIKE ?)` : ""}
     )`);
     const l = like(q);
     params.push(l, l, l, q, l, l, l, l, l, l, l, l, l, l, l, q, q, l, q, l, l, l);
+    if (ar) {
+      const al = like(ar);
+      params.push(al, al, al, al, al);
+    }
   }
   const whereSql = `WHERE ${where.join(" AND ")}`;
   const joinSql = `FROM products p
@@ -513,6 +522,8 @@ catalogRoutes.get("/products/search", requirePerm("products.view", "sales.create
   const q = (new URL(c.req.url).searchParams.get("q") || "").trim();
   if (!q) return c.json({ data: [] });
   const l = like(q);
+  const ar = enKeyboardToAr(q);
+  const al = ar ? like(ar) : "";
   const stockIds = await stockScopeIds(c.env.DB, listParams(new URL(c.req.url)));
   const stockExpr = scopedStockJoin(stockIds);
   const scopeWhere = stockIds?.length
@@ -530,6 +541,9 @@ catalogRoutes.get("/products/search", requirePerm("products.view", "sales.create
          OR EXISTS (SELECT 1 FROM product_units pu WHERE pu.product_id = p.id AND pu.barcode = ?)
          OR EXISTS (SELECT 1 FROM product_models pm JOIN device_models dm ON dm.id = pm.model_id
                     WHERE pm.product_id = p.id AND (dm.name LIKE ? OR dm.code LIKE ?))
+         ${ar ? `OR p.name_ar LIKE ? OR pt.name_ar LIKE ? OR b.name_ar LIKE ? OR c.name_ar LIKE ?
+         OR EXISTS (SELECT 1 FROM product_models pm JOIN device_models dm ON dm.id = pm.model_id
+                    WHERE pm.product_id = p.id AND dm.name LIKE ?)` : ""}
        )${scopeWhere}
        ORDER BY CASE
          WHEN p.barcode = ? OR p.sku = ? OR p.extra_code1 = ? THEN 0
@@ -542,6 +556,7 @@ catalogRoutes.get("/products/search", requirePerm("products.view", "sales.create
     .bind(
       ...stockExpr.binds,
       q, q, q, q, q, l, l, l, l, l, l, l, l, l, q, l, l,
+      ...(ar ? [al, al, al, al, al] : []),
       ...(stockIds?.length ? [...stockIds, ...stockIds] : []),
       q, q, q, `${q}%`, `${q}%`, `${q}%`, `${q}%`,
     )

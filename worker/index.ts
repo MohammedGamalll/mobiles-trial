@@ -2,7 +2,8 @@ import { Hono } from "hono";
 import { cors } from "hono/cors";
 import type { AppBindings, AppVars } from "./lib/helpers";
 import { like, todayIso } from "./lib/helpers";
-import { addDays, applyProductScope, listParams, numVal, resolveDates } from "./lib/filters";
+import { searchVariants } from "./lib/keyboard-ar";
+import { addDays, applyProductScope, applySearch, listParams, numVal, resolveDates } from "./lib/filters";
 import { numAgg, parkedInvoiceSql } from "./lib/pos-today";
 import { requireAuth, requirePerm } from "./lib/auth";
 import { authRoutes } from "./routes/auth";
@@ -201,19 +202,44 @@ app.get("/api/dashboard", requirePerm("dashboard.view"), async (c) => {
   });
 });
 
+function likeOr(cols: string[], variants: string[], exactCols: string[] = []) {
+  const parts: string[] = [];
+  const binds: string[] = [];
+  for (const v of variants) {
+    const l = like(v);
+    for (const col of cols) {
+      parts.push(`${col} LIKE ?`);
+      binds.push(l);
+    }
+    for (const col of exactCols) {
+      parts.push(`${col} = ?`);
+      binds.push(v);
+    }
+  }
+  return { sql: parts.join(" OR "), binds };
+}
+
 app.get("/api/search", async (c) => {
   const q = (new URL(c.req.url).searchParams.get("q") || "").trim();
   if (!q) return c.json({ invoices: [], customers: [], products: [], purchases: [], agents: [], employees: [], suppliers: [], vouchers: [] });
-  const l = like(q);
+  const variants = searchVariants(q);
+  const invoicesQ = likeOr(["number", "customer_name", "IFNULL(customer_phone,'')"], variants);
+  const customersQ = likeOr(["name", "IFNULL(phone,'')", "IFNULL(whatsapp,'')"], variants);
+  const productsQ = likeOr(["name_ar", "name_en", "sku", "barcode", "IFNULL(part_number,'')"], variants, ["barcode"]);
+  const purchasesQ = likeOr(["number"], variants);
+  const agentsQ = likeOr(["name", "code", "IFNULL(phone,'')"], variants);
+  const employeesQ = likeOr(["name", "code", "IFNULL(phone,'')"], variants);
+  const suppliersQ = likeOr(["name", "IFNULL(phone,'')"], variants);
+  const vouchersQ = likeOr(["number"], variants);
   const [invoices, customers, products, purchases, agents, employees, suppliers, vouchers] = await c.env.DB.batch([
-    c.env.DB.prepare("SELECT id, number, customer_name, total, status FROM sales_invoices WHERE deleted_at IS NULL AND (number LIKE ? OR customer_name LIKE ? OR IFNULL(customer_phone,'') LIKE ?) LIMIT 8").bind(l, l, l),
-    c.env.DB.prepare("SELECT id, name, phone, area FROM customers WHERE deleted_at IS NULL AND (name LIKE ? OR IFNULL(phone,'') LIKE ? OR IFNULL(whatsapp,'') LIKE ?) LIMIT 8").bind(l, l, l),
-    c.env.DB.prepare("SELECT id, sku, barcode, name_ar, name_en, selling_price FROM products WHERE deleted_at IS NULL AND (name_ar LIKE ? OR name_en LIKE ? OR sku LIKE ? OR barcode = ? OR IFNULL(part_number,'') LIKE ?) LIMIT 8").bind(l, l, l, q, l),
-    c.env.DB.prepare("SELECT id, number, total, status FROM purchase_invoices WHERE deleted_at IS NULL AND number LIKE ? LIMIT 5").bind(l),
-    c.env.DB.prepare("SELECT id, name, code, phone FROM delivery_agents WHERE deleted_at IS NULL AND (name LIKE ? OR code LIKE ? OR IFNULL(phone,'') LIKE ?) LIMIT 5").bind(l, l, l),
-    c.env.DB.prepare("SELECT id, name, code, phone FROM employees WHERE name LIKE ? OR code LIKE ? OR IFNULL(phone,'') LIKE ? LIMIT 5").bind(l, l, l),
-    c.env.DB.prepare("SELECT id, name, phone FROM suppliers WHERE deleted_at IS NULL AND (name LIKE ? OR IFNULL(phone,'') LIKE ?) LIMIT 5").bind(l, l),
-    c.env.DB.prepare("SELECT id, number, type, amount FROM vouchers WHERE number LIKE ? LIMIT 5").bind(l),
+    c.env.DB.prepare(`SELECT id, number, customer_name, total, status FROM sales_invoices WHERE deleted_at IS NULL AND (${invoicesQ.sql}) LIMIT 8`).bind(...invoicesQ.binds),
+    c.env.DB.prepare(`SELECT id, name, phone, area FROM customers WHERE deleted_at IS NULL AND (${customersQ.sql}) LIMIT 8`).bind(...customersQ.binds),
+    c.env.DB.prepare(`SELECT id, sku, barcode, name_ar, name_en, selling_price FROM products WHERE deleted_at IS NULL AND (${productsQ.sql}) LIMIT 8`).bind(...productsQ.binds),
+    c.env.DB.prepare(`SELECT id, number, total, status FROM purchase_invoices WHERE deleted_at IS NULL AND (${purchasesQ.sql}) LIMIT 5`).bind(...purchasesQ.binds),
+    c.env.DB.prepare(`SELECT id, name, code, phone FROM delivery_agents WHERE deleted_at IS NULL AND (${agentsQ.sql}) LIMIT 5`).bind(...agentsQ.binds),
+    c.env.DB.prepare(`SELECT id, name, code, phone FROM employees WHERE (${employeesQ.sql}) LIMIT 5`).bind(...employeesQ.binds),
+    c.env.DB.prepare(`SELECT id, name, phone FROM suppliers WHERE deleted_at IS NULL AND (${suppliersQ.sql}) LIMIT 5`).bind(...suppliersQ.binds),
+    c.env.DB.prepare(`SELECT id, number, type, amount FROM vouchers WHERE (${vouchersQ.sql}) LIMIT 5`).bind(...vouchersQ.binds),
   ]);
   return c.json({
     invoices: invoices.results,
@@ -234,11 +260,7 @@ app.get("/api/audit", requirePerm("audit.view"), async (c) => {
   const p = listParams(url);
   const where = ["1=1"];
   const params: (string | number)[] = [];
-  if (p.q) {
-    where.push("(user_name LIKE ? OR action LIKE ? OR details LIKE ? OR IFNULL(entity_type,'') LIKE ?)");
-    const l = like(p.q);
-    params.push(l, l, l, l);
-  }
+  applySearch(where, params, p.q, ["user_name", "action", "details", "IFNULL(entity_type,'')"]);
   if (p.action) {
     where.push("action = ?");
     params.push(p.action);
